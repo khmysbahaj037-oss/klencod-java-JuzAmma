@@ -145,7 +145,7 @@ async function runParents(){
       }
     });
   }
-  next();
+  next();٩ه
 }
 
 function home(){
@@ -231,7 +231,7 @@ function tick(){
 function finish(){
   var rev=load('rev',{});
   S.list.forEach(function(n){
-    var good=confirm('سورة '+name(n)+': هل قرأتها غيبًا بدون خطأ؟');
+    var good=confirm('سورة '+name(n)+': هل قرأتها غيبا؟');
     var level=good?Math.min((rev[n]?rev[n].level:-1)+1,DAYS.length-1):0;
     rev[n]={level:level,next:today(DAYS[level])};
   });
@@ -240,9 +240,9 @@ function finish(){
 
 function quiz(){
   var n=78+Math.floor(Math.random()*37);
-  $('app').innerHTML='<h3>سورة '+name(n)+'</h3><p>انطق أول آية من حفظك، ثم اكشفها</p>'+
-  '<button onclick="reveal('+n+')">اكشف واستمع</button><button onclick="quiz()">سورة أخرى</button><button onclick="home()">رجوع</button><div id="ans"></div>';
+  $('app').innerHTML='<h3>'+name(n)+'</h3><button onclick="reveal('+n+')">اكشف</button><button onclick="quiz()">غيرها</button><button onclick="home()">رجوع</button><div id="ans"></div>';
 }
+
 async function reveal(n){
   try{var v=await getSurah(n);$('ans').innerHTML='<div class="card q">'+v[0].text+'</div>';play(v[0].audio)}
   catch(e){alert('تأكد من الإنترنت')}
