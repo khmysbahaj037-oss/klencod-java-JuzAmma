@@ -1,3 +1,89 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حفظ جزء عم</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;min-height:100vh;background:linear-gradient(160deg,#06251f,#0d3b31 55%,#06251f);color:#f6f1e2;font-family:sans-serif;text-align:center}
+#app{max-width:520px;margin:auto}
+h2{font-size:30px;color:#e8c872;margin:14px 0}h3{color:#e8c872}
+button,select,input{font:inherit;padding:12px 18px;margin:5px;border-radius:14px;border:1px solid #ffffff22}
+select,input{background:#0b2e26;color:#f6f1e2}
+button{background:linear-gradient(135deg,#f0d489,#bd9438);color:#1b1605;font-weight:bold;border:0}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.35}
+.card{background:#ffffff0d;border:1px solid #e8c87233;border-radius:22px;padding:18px;margin:14px 0;box-shadow:0 8px 24px #0005;line-height:1.9}
+.q{font-family:"Amiri Quran","Amiri","Scheherazade New",serif;font-size:30px;line-height:2.4;background:#fbf6e8;color:#14231d}
+.hide{filter:blur(12px)}
+.first{color:#a8660a}
+#timer{font-size:24px;position:sticky;top:0;background:#06251fee;padding:10px;border-radius:14px;z-index:10}
+#timer:empty{display:none}
+small{color:#b9cfc6}
+h2::before,h2::after{content:"۞";margin:0 10px;font-size:22px}
+.ay{background:#fbf6e8;color:#14231d;border-radius:22px;border:2px solid #c9a44c;outline:1px solid #c9a44c;outline-offset:-8px;padding:18px 14px;margin:14px 0;box-shadow:0 8px 24px #0006;transition:.25s}
+.ay .q{background:none;cursor:pointer}
+.ay.on{background:#fff0c2;transform:scale(1.02)}
+.ay button{font-size:15px;padding:9px 16px}
+.bar{height:8px;background:#ffffff1a;border-radius:9px;overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#f0d489,#bd9438)}
+.p-badge{display:inline-block;background:#0b2e26;border:2px solid #e8c872;color:#f0d489;font-size:22px;font-weight:bold;padding:8px 22px;border-radius:16px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div id="timer"></div>
+<div id="app"></div>
+<script>
+var NAMES="النبأ،النازعات،عبس،التكوير،الانفطار،المطففين،الانشقاق،البروج،الطارق،الأعلى،الغاشية،الفجر،البلد،الشمس،الليل،الضحى،الشرح،التين،العلق،القدر،البينة،الزلزلة،العاديات،القارعة،التكاثر،العصر،الهمزة،الفيل،قريش،الماعون،الكوثر،الكافرون،النصر،المسد،الإخلاص،الفلق،الناس".split("،");
+function name(n){return NAMES[n-78]}
+var DAYS=[1,3,7,14,30,60];
+function $(id){return document.getElementById(id)}
+function load(k,d){try{var v=localStorage.getItem(k);return v!==null?JSON.parse(v):d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function today(add){var d=new Date();d.setDate(d.getDate()+(add||0));return d.toLocaleDateString('en-CA')}
+var player=new Audio();
+var S, steps, i, count;
+
+var playId=0, blobUrl=null;
+async function play(url,done){
+  var id=++playId; player.pause(); player.onended=done||null;
+  var src=url;
+  try{var r=await fetch(url); if(r.ok){var b=await r.blob(); if(id!==playId) return; if(blobUrl) URL.revokeObjectURL(blobUrl); src=blobUrl=URL.createObjectURL(b)}}catch(e){}
+  if(id!==playId) return;
+  player.src=src; player.play().catch(function(){alert('تعذر تشغيل الصوت، تأكد من الإنترنت')});
+}
+async function downloadAll(btn){
+  btn.disabled=true; var failed=0;
+  for(var n=114;n>=78;n--){
+    btn.textContent='جاري تحميل '+name(n)+' ('+(115-n)+'/37)';
+    try{
+      var list=await getSurah(n);
+      for(var k=0;k<list.length;k++){
+        var x=list[k];
+        if(window.Android.has(x.audio)) continue;
+        await (await fetch(x.audio)).blob();
+        if(!window.Android.has(x.audio)) failed++;
+      }
+    }catch(e){failed++}
+  }
+  btn.disabled=false;
+  btn.textContent=failed?'لم يكتمل التحميل، اضغط للإكمال':'✅ جزء عم بصوت السديس محفوظ';
+}
+
+async function getSurah(n){
+  var c=load('sudais_'+n,null); if(c) return c;
+  var r=await fetch('https://api.'+'alquran.cloud/v1/surah/'+n+'/editions/quran-uthmani,ar.muyassar,ar.abdurrahmaansudais');
+  if(!r.ok) throw 1;
+  var data=(await r.json()).data;
+  var t=data[0], m=data[1], a=data[2];
+  c=t.ayahs.map(function(x,k){
+    var text=x.text.replace(/^\uFEFF/,'').trim();
+    if(k===0 && text.replace(/[^\u0621-\u064A ]/g,'').indexOf('بسم ')===0) text=text.split(' ').slice(4).join(' ');
+    return {n:x.numberInSurah,text:text,mean:m.ayahs[k].text,audio:a.ayahs[k].audio};
+  });
+  save('sudais_'+n,c); return c;
+}
 var pt=0, pw=null;
 function stopParents(){pt++; clearTimeout(pw)}
 function parents(){
