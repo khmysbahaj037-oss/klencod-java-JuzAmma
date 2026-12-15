@@ -21,7 +21,6 @@ button:disabled{opacity:.35}
 #timer{font-size:24px;position:sticky;top:0;background:#06251fee;padding:10px;border-radius:14px}
 #timer:empty{display:none}
 small{color:#b9cfc6}
-body{background:url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='80' height='80' fill='none' stroke='%23e8c872' stroke-opacity='.09'%3E%3Cpath d='M20 20h40v40H20zM40 12l28 28-28 28-28-28z'/%3E%3C/svg%3E"),linear-gradient(160deg,#06251f,#0d3b31 55%,#06251f)}
 h2::before,h2::after{content:"۞";margin:0 10px;font-size:22px}
 .ay{background:#fbf6e8;color:#14231d;border-radius:22px;border:2px solid #c9a44c;outline:1px solid #c9a44c;outline-offset:-8px;padding:18px 14px;margin:14px 0;box-shadow:0 8px 24px #0006;transition:.25s}
 .ay .q{background:none;cursor:pointer}
@@ -69,12 +68,12 @@ async function downloadAll(btn){
     }catch(e){failed++}
   }
   btn.disabled=false;
-  btn.textContent=failed?'لم يكتمل التحميل، اضغط للإكمال':'✅ جزء عم محفوظ، يعمل بدون إنترنت';
+  btn.textContent=failed?'لم يكتمل التحميل، اضغط للإكمال':'✅ جزء عم بصوت السديس محفوظ';
 }
 
 async function getSurah(n){
-  var c=load('s'+n,null); if(c) return c;
-  var r=await fetch('https://api.'+'alquran.cloud/v1/surah/'+n+'/editions/quran-uthmani,ar.muyassar,ar.husary');
+  var c=load('sudais_'+n,null); if(c) return c;
+  var r=await fetch('https://api.'+'alquran.cloud/v1/surah/'+n+'/editions/quran-uthmani,ar.muyassar,ar.abdurrahmaansudais');
   if(!r.ok) throw 1;
   var data=(await r.json()).data;
   var t=data[0], m=data[1], a=data[2];
@@ -83,7 +82,7 @@ async function getSurah(n){
     if(k===0 && text.replace(/[^\u0621-\u064A ]/g,'').indexOf('بسم ')===0) text=text.split(' ').slice(4).join(' ');
     return {n:x.numberInSurah,text:text,mean:m.ayahs[k].text,audio:a.ayahs[k].audio};
   });
-  save('s'+n,c); return c;
+  save('sudais_'+n,c); return c;
 }
 var pt=0, pw=null;
 function stopParents(){pt++; clearTimeout(pw)}
@@ -145,7 +144,7 @@ async function runParents(){
       }
     });
   }
-  next();٩ه
+  next();
 }
 
 function home(){

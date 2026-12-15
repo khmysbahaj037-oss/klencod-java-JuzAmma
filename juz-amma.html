@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حفظ جزء عم</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;min-height:100vh;background:linear-gradient(160deg,#06251f,#0d3b31 55%,#06251f);color:#f6f1e2;font-family:sans-serif;text-align:center}
+#app{max-width:520px;margin:auto}
+h2{font-size:30px;color:#e8c872;margin:14px 0}h3{color:#e8c872}
+button,select,input{font:inherit;padding:12px 18px;margin:5px;border-radius:14px;border:1px solid #ffffff22}
+select,input{background:#0b2e26;color:#f6f1e2}
+button{background:linear-gradient(135deg,#f0d489,#bd9438);color:#1b1605;font-weight:bold;border:0}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.35}
+.card{background:#ffffff0d;border:1px solid #e8c87233;border-radius:22px;padding:18px;margin:14px 0;box-shadow:0 8px 24px #0005;line-height:1.9}
+.q{font-family:"Amiri Quran","Amiri","Scheherazade New",serif;font-size:30px;line-height:2.4;background:#fbf6e8;color:#14231d}
+.hide{filter:blur(12px)}
+.first{color:#a8660a}
+#timer{font-size:24px;position:sticky;top:0;background:#06251fee;padding:10px;border-radius:14px}
+#timer:empty{display:none}
+small{color:#b9cfc6}
+h2::before,h2::after{content:"۞";margin:0 10px;font-size:22px}
+.ay{background:#fbf6e8;color:#14231d;border-radius:22px;border:2px solid #c9a44c;outline:1px solid #c9a44c;outline-offset:-8px;padding:18px 14px;margin:14px 0;box-shadow:0 8px 24px #0006;transition:.25s}
+.ay .q{background:none;cursor:pointer}
+.ay.on{background:#fff0c2;transform:scale(1.02)}
+.ay button{font-size:15px;padding:9px 16px}
+.bar{height:8px;background:#ffffff1a;border-radius:9px;overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#f0d489,#bd9438)}
+.p-badge{display:inline-block;background:#0b2e26;border:2px solid #e8c872;color:#f0d489;font-size:22px;font-weight:bold;padding:8px 22px;border-radius:16px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div id="timer"></div>
+<div id="app"></div>
+<script>
+var NAMES="النبأ،النازعات،عبس،التكوير،الانفطار،المطففين،الانشقاق،البروج،الطارق،الأعلى،الغاشية،الفجر،البلد،الشمس،الليل،الضحى،الشرح،التين،العلق،القدر،البينة،الزلزلة،العاديات،القارعة،التكاثر،العصر،الهمزة،الفيل،قريش،الماعون،الكوثر،الكافرون،النصر،المسد،الإخلاص،الفلق،الناس".split("،");
+function name(n){return NAMES[n-78]}
+var DAYS=[1,3,7,14,30,60];
+function $(id){return document.getElementById(id)}
+function load(k,d){try{var v=localStorage.getItem(k);return v!==null?JSON.parse(v):d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function today(add){var d=new Date();d.setDate(d.getDate()+(add||0));return d.toLocaleDateString('en-CA')}
+var player=new Audio();
+var S, steps, i, count;
+
+var playId=0, blobUrl=null;
+async function play(url,done){
+  var id=++playId; player.pause(); player.onended=done||null;
+  var src=url;
+  try{var r=await fetch(url); if(r.ok){var b=await r.blob(); if(id!==playId) return; if(blobUrl) URL.revokeObjectURL(blobUrl); src=blobUrl=URL.createObjectURL(b)}}catch(e){}
+  if(id!==playId) return;
+  player.src=src; player.play().catch(function(){alert('تعذر تشغيل الصوت، تأكد من الإنترنت')});
+}
+async function downloadAll(btn){
+  btn.disabled=true; var failed=0;
+  for(var n=114;n>=78;n--){
+    btn.textContent='جاري تحميل '+name(n)+' ('+(115-n)+'/37)';
+    try{
+      var list=await getSurah(n);
+      for(var k=0;k<list.length;k++){
+        var x=list[k];
+        if(window.Android.has(x.audio)) continue;
+        await (await fetch(x.audio)).blob();
+        if(!window.Android.has(x.audio)) failed++;
+      }
+    }catch(e){failed++}
+  }
+  btn.disabled=false;
+  btn.textContent=failed?'لم يكتمل التحميل، اضغط للإكمال':'✅ جزء عم بصوت السديس محفوظ';
+}
+
+async function getSurah(n){
+  var c=load('sudais_'+n,null); if(c) return c;
+  var r=await fetch('https://api.'+'alquran.cloud/v1/surah/'+n+'/editions/quran-uthmani,ar.muyassar,ar.abdurrahmaansudais');
+  if(!r.ok) throw 1;
+  var data=(await r.json()).data;
+  var t=data[0], m=data[1], a=data[2];
+  c=t.ayahs.map(function(x,k){
+    var text=x.text.replace(/^\uFEFF/,'').trim();
+    if(k===0 && text.replace(/[^\u0621-\u064A ]/g,'').indexOf('بسم ')===0) text=text.split(' ').slice(4).join(' ');
+    return {n:x.numberInSurah,text:text,mean:m.ayahs[k].text,audio:a.ayahs[k].audio};
+  });
+  save('sudais_'+n,c); return c;
+}
+var pt=0, pw=null;
+function stopParents(){pt++; clearTimeout(pw)}
+function parents(){
+  stopParents(); playId++; player.pause(); player.onended=null;
+  var n=load('parent',114);
+  $('app').innerHTML='<h2>'+name(n)+'</h2>'+
+  '<div id="pstatus" class="p-badge">اضغط تشغيل للبدء</div>'+
+  '<div class="card q" id="pa" style="min-height:140px;transition:.3s"></div>'+
+  '<div id="turn" style="font-size:80px;line-height:1.2">👇</div>'+
+  '<div id="dots" style="font-size:36px;letter-spacing:8px;color:#f0d489">○○○○○</div>'+
+  '<button style="font-size:56px;width:100%;padding:24px" onclick="runParents()">▶️</button>'+
+  '<button style="font-size:40px" onclick="stepSurah(-1)">➡️</button>'+
+  '<button style="font-size:40px" onclick="parents()">⏸️</button>'+
+  '<button style="font-size:40px" onclick="stepSurah(1)">⬅️</button>'+
+  '<div><button onclick="home()">🏠</button></div>';
+}
+function nextSurah(d){var n=load('parent',114)-d; if(n<78) n=114; if(n>114) n=78; save('parent',n); return n}
+async function stepSurah(d){nextSurah(d); parents(); var my=pt; try{var v=await getSurah(load('parent',114)); if(my===pt){$('pa').textContent=v[0].text; play(v[0].audio)}}catch(e){alert('تأكد من الإنترنت')}}
+
+async function runParents(){
+  stopParents(); var my=pt, n=load('parent',114);
+  var v; try{v=await getSurah(n)}catch(e){return alert('تأكد من الإنترنت')}
+  var plan=[];
+  v.forEach(function(x,k){
+    for(var r=1;r<=5;r++) plan.push({x:x, r:r, total:5, label:'الآية ('+x.n+')', hide:false});
+    if(k>0){
+      for(var r=1;r<=5;r++){
+        plan.push({x:v[k-1], r:r, total:5, label:'ربط ('+v[k-1].n+' + '+x.n+')', hide:false, noWait:true});
+        plan.push({x:x, r:r, total:5, label:'ربط ('+v[k-1].n+' + '+x.n+')', hide:false});
+      }
+    }
+  });
+  for(var r=1;r<=5;r++){
+    v.forEach(function(x,idx){plan.push({x:x, r:r, total:5, label:'ربط السورة كاملة', hide:false, noWait:idx<v.length-1})});
+  }
+  for(var r=1;r<=5;r++){
+    v.forEach(function(x,idx){plan.push({x:x, r:r, total:5, label:'🙈 قراءة غيباً', hide:true, noWait:idx<v.length-1})});
+  }
+  var j=0;
+  function next(){
+    if(my!==pt) return;
+    if(j>=plan.length){nextSurah(1); parents(); return runParents()}
+    var step=plan[j++];
+    $('pa').textContent=step.x.text;
+    $('pa').classList.toggle('hide', step.hide);
+    $('pstatus').textContent=step.label+' | استمع: '+step.r+' / '+step.total;
+    $('turn').textContent='👂';
+    $('dots').textContent='●'.repeat(step.r)+'○'.repeat(step.total-step.r);
+    play(step.x.audio,function(){
+      if(my!==pt) return;
+      if(step.noWait){
+        next();
+      }else{
+        $('pstatus').textContent=step.label+' | ردّد الآن: '+step.r+' / '+step.total;
+        $('turn').textContent='🗣️';
+        var waitTime = (step.label.indexOf('السورة')>-1 || step.hide) ? (player.duration||4)*1300*v.length + 2000 : (player.duration||4)*1300 + 1500;
+        pw=setTimeout(next, waitTime);
+      }
+    });
+  }
+  next();
+}
+
+function home(){
+  stopParents(); playId++; player.pause(); player.onended=null; $('timer').textContent='';
+  var rev=load('rev',{}), due=Object.keys(rev).filter(function(n){return rev[n].next<=today(0)});
+  function opts(sel){return NAMES.map(function(x,k){return '<option value="'+(k+78)+'" '+(k+78===sel?'selected':'')+'>'+x+'</option>'}).join('')}
+  $('app').innerHTML='<h2>حفظ جزء عم</h2>'+
+  '<div class="card"><button style="font-size:30px;width:100%" onclick="parents()">👳🧕 وضع الوالدين</button></div>'+
+  '<div class="card">مراجعة اليوم: '+(due.length?due.map(function(n){return name(+n)}).join('، '):'لا يوجد')+'</div>'+
+  '<div class="card">السورة الأولى <select id="a">'+opts(114)+'</select><br>'+
+  'السورة الثانية <select id="b"><option value="">بدون</option>'+opts(0)+'</select><br>'+
+  'الوقت بالدقائق <input id="m" type="number" min="1" max="180" value="'+load('mins',15)+'" style="width:70px"><br>'+
+  '<button onclick="start()">ابدأ الجلسة</button></div>'+
+  '<div class="card"><button onclick="quiz()">اختبار بدايات السور</button></div>'+
+  (window.Android?'<div class="card"><button onclick="downloadAll(this)">⬇️ تحميل جزء عم للعمل بدون إنترنت</button></div>':'');
+  if(due.length) $('a').value=due[0];
+}
+
+async function start(){
+  var mins=Math.min(180,Math.max(1,+$('m').value||15)), list=[+$('a').value,+$('b').value].filter(Boolean);
+  save('mins',mins);
+  if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function(){});
+  if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(function(){});
+  await run({list:list,end:Date.now()+mins*60000});
+}
+
+async function run(s){
+  $('app').innerHTML='جاري التحميل...';
+  try{
+    steps=[];
+    for(var idx=0;idx<s.list.length;idx++){
+      var n=s.list[idx];
+      var v=await getSurah(n);
+      v.forEach(function(x,k){
+        steps.push({n:n,title:'استمع وانظر وتأمل المعنى',ay:[x],mean:true});
+        steps.push({n:n,title:'ردد الآية ٥ مرات',ay:[x],reps:5});
+        if(k>0){
+          steps.push({n:n,title:'اربط الآية بالتي قبلها',ay:[v[k-1],x],reps:5});
+          if(k>1) steps.push({n:n,title:'من أول السورة إلى هنا',ay:v.slice(0,k+1),reps:1});
+        }
+      });
+      steps.push({n:n,title:'غيبًا: السورة كاملة ٥ مرات',ay:v,reps:5,hidden:true});
+    }
+  }catch(e){save('session',null);alert('تعذر تحميل السورة، تأكد من الإنترنت');return home()}
+  S=s; if(window.Android) window.Android.lock(); i=Math.min(s.i||0,steps.length-1); count=0; save('session',S); show(); tick();
+}
+
+function show(){
+  var p=steps[i];
+  S.i=i; save('session',S);
+  var htmlAy=p.ay.map(function(x,k){
+    var w=x.text.split(' ');
+    return '<div class="ay" id="ay'+k+'"><div class="q '+(p.hidden?'hide':'')+'" onclick="this.classList.toggle(\'hide\')"><span class="first">'+w[0]+'</span> '+w.slice(1).join(' ')+' ﴿'+x.n+'﴾</div><button onclick="one('+k+',1)">▶ اسمع الآية</button><button onclick="one('+k+',.75)">🐢 ببطء</button></div>';
+  }).join('');
+  $('app').innerHTML='<h3>سورة '+name(p.n)+'</h3><b>'+p.title+'</b> <small>('+(i+1)+'/'+steps.length+')</small>'+
+  '<div class="bar"><i style="width:'+((i+1)/steps.length*100)+'%"></i></div>'+
+  '<div id="txt">'+htmlAy+'</div>'+
+  (p.mean?'<div class="card">'+p.ay[0].mean+'</div>':'')+
+  '<button onclick="listen(0)">🔊 استمع للكل</button>'+
+  (p.reps?'<button onclick="rep()">قرأتها <span id="c">0</span>/'+p.reps+'</button>':'')+'<br>'+
+  '<button onclick="move(-1)">السابق</button><button id="nx" onclick="move(1)" '+(p.reps?'disabled':'')+'>التالي</button><br>'+
+  '<button id="end" onclick="finish()">إنهاء الجلسة</button>';
+  lockEnd();
+  if(p.mean) listen(0);
+}
+function mark(k){document.querySelectorAll('.ay').forEach(function(e,j){e.classList.toggle('on',j===k)})}
+function one(k,rate,done){mark(k);player.defaultPlaybackRate=rate;play(steps[i].ay[k].audio,done||function(){mark(-1)})}
+function listen(k){if(steps[i].ay[k]) one(k,1,function(){listen(k+1)}); else mark(-1)}
+function rep(){var p=steps[i];count=Math.min(p.reps,count+1);$('c').textContent=count;if(count===p.reps)$('nx').disabled=false}
+function move(d){
+  playId++; player.pause(); player.onended=null; count=0;
+  if(i+d>=steps.length){i=0;alert('أحسنت، أتممت الخطة. أعدها حتى ينتهي الوقت')}else i=Math.max(0,i+d);
+  show();
+}
+function lockEnd(){var e=$('end'); if(e) e.disabled=Date.now()<S.end}
+function tick(){
+  if(!S) return;
+  var left=Math.max(0,Math.ceil((S.end-Date.now())/1000));
+  $('timer').textContent=left?'⏳ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'✅ انتهى الوقت';
+  if(!left && window.Android) window.Android.unlock();
+  lockEnd(); setTimeout(tick,1000);
+}
+function finish(){
+  var rev=load('rev',{});
+  S.list.forEach(function(n){
+    var good=confirm('سورة '+name(n)+': هل قرأتها غيبا؟');
+    var level=good?Math.min((rev[n]?rev[n].level:-1)+1,DAYS.length-1):0;
+    rev[n]={level:level,next:today(DAYS[level])};
+  });
+  save('rev',rev); save('session',null); S=null; if(window.Android) window.Android.unlock(); home();
+}
+
+function quiz(){
+  var n=78+Math.floor(Math.random()*37);
+  $('app').innerHTML='<h3>'+name(n)+'</h3><button onclick="reveal('+n+')">اكشف</button><button onclick="quiz()">غيرها</button><button onclick="home()">رجوع</button><div id="ans"></div>';
+}
+
+async function reveal(n){
+  try{var v=await getSurah(n);$('ans').innerHTML='<div class="card q">'+v[0].text+'</div>';play(v[0].audio)}
+  catch(e){alert('تأكد من الإنترنت')}
+}
+
+addEventListener('beforeunload',function(e){if(S&&Date.now()<S.end){e.preventDefault();e.returnValue=''}});
+var old=load('session',null);
+if(old && old.end>Date.now()) run(old); else home();
+</script>
+</body>
+</html>
