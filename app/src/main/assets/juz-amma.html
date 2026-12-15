@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حفظ جزء عم</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;min-height:100vh;background:linear-gradient(160deg,#06251f,#0d3b31 55%,#06251f);color:#f6f1e2;font-family:sans-serif;text-align:center}
+#app{max-width:520px;margin:auto}
+h2{font-size:30px;color:#e8c872;margin:14px 0}h3{color:#e8c872}
+button,select,input{font:inherit;padding:12px 18px;margin:5px;border-radius:14px;border:1px solid #ffffff22}
+select,input{background:#0b2e26;color:#f6f1e2}
+button{background:linear-gradient(135deg,#f0d489,#bd9438);color:#1b1605;font-weight:bold;border:0}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.35}
+.card{background:#ffffff0d;border:1px solid #e8c87233;border-radius:22px;padding:18px;margin:14px 0;box-shadow:0 8px 24px #0005;line-height:1.9}
+.q{font-family:"Amiri Quran","Amiri","Scheherazade New",serif;font-size:30px;line-height:2.4;background:#fbf6e8;color:#14231d}
+.hide{filter:blur(12px)}
+.first{color:#a8660a}
+#timer{font-size:24px;position:sticky;top:0;background:#06251fee;padding:10px;border-radius:14px}
+#timer:empty{display:none}
+small{color:#b9cfc6}
+body{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' fill='none' stroke='%23e8c872' stroke-opacity='.09'%3E%3Cpath d='M20 20h40v40H20zM40 12l28 28-28 28-28-28z'/%3E%3C/svg%3E"),linear-gradient(160deg,#06251f,#0d3b31 55%,#06251f)}
+h2::before,h2::after{content:"۞";margin:0 10px;font-size:22px}
+.ay{background:#fbf6e8;color:#14231d;border-radius:22px;border:2px solid #c9a44c;outline:1px solid #c9a44c;outline-offset:-8px;padding:18px 14px;margin:14px 0;box-shadow:0 8px 24px #0006;transition:.25s}
+.ay .q{background:none;cursor:pointer}
+.ay.on{background:#fff0c2;transform:scale(1.02)}
+.ay button{font-size:15px;padding:9px 16px}
+.bar{height:8px;background:#ffffff1a;border-radius:9px;overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#f0d489,#bd9438)}
+</style>
+</head>
+<body>
+<div id="timer"></div>
+<div id="app"></div>
+<script>
+const NAMES="النبأ،النازعات،عبس،التكوير،الانفطار،المطففين،الانشقاق،البروج،الطارق،الأعلى،الغاشية،الفجر،البلد،الشمس،الليل،الضحى،الشرح،التين،العلق،القدر،البينة،الزلزلة،العاديات،القارعة،التكاثر،العصر،الهمزة،الفيل،قريش،الماعون،الكوثر,الكافرون،النصر،المسد،الإخلاص،الفلق،الناس".split(/[،,]/);
+const name=n=>NAMES[n-78];
+const DAYS=[1,3,7,14,30,60];
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const today=(add=0)=>{const d=new Date();d.setDate(d.getDate()+add);return d.toLocaleDateString('en-CA')};
+const player=new Audio();
+let S, steps, i, count;
+
+function play(url,done){player.onended=done||null;player.src=url;player.play().catch(()=>alert('تعذر تشغيل الصوت، تأكد من الإنترنت'))}
+
+async function getSurah(n){
+  let c=load('s'+n,null); if(c) return c;
+  const r=await fetch(`https://api.alquran.cloud/v1/surah/${n}/editions/quran-uthmani,ar.muyassar,ar.husary`);
+  if(!r.ok) throw 1;
+  const [t,m,a]=(await r.json()).data;
+  c=t.ayahs.map((x,k)=>{
+    let text=x.text.replace(/^\uFEFF/,'').trim();
+    // المصدر يلصق البسملة بالآية الأولى، فنحذفها منها
+    if(k===0 && text.replace(/[^\u0621-\u064A ]/g,'').startsWith('بسم ')) text=text.split(' ').slice(4).join(' ');
+    return {n:x.numberInSurah,text,mean:m.ayahs[k].text,audio:a.ayahs[k].audio};
+  });
+  save('s'+n,c); return c;
+}
+
+function home(){
+  player.pause(); player.onended=null; $('timer').textContent='';
+  const rev=load('rev',{}), due=Object.keys(rev).filter(n=>rev[n].next<=today());
+  const opts=sel=>NAMES.map((x,k)=>`<option value="${k+78}" ${k+78===sel?'selected':''}>${x}</option>`).join('');
+  $('app').innerHTML=`<h2>حفظ جزء عم</h2>
+  <div class="card">مراجعة اليوم: ${due.length?due.map(n=>name(+n)).join('، '):'لا يوجد'}</div>
+  <div class="card">السورة الأولى <select id="a">${opts(114)}</select><br>
+  السورة الثانية <select id="b"><option value="">بدون</option>${opts(0)}</select><br>
+  الوقت بالدقائق <input id="m" type="number" min="1" max="180" value="${load('mins',15)}" style="width:70px"><br>
+  <button onclick="start()">ابدأ الجلسة</button></div>
+  <div class="card"><button onclick="quiz()">اختبار بدايات السور</button></div>`;
+  if(due.length) $('a').value=due[0];
+}
+
+async function start(){
+  const mins=Math.min(180,Math.max(1,+$('m').value||15)), list=[+$('a').value,+$('b').value].filter(Boolean);
+  save('mins',mins);
+  document.documentElement.requestFullscreen?.().catch(()=>{});
+  navigator.wakeLock?.request('screen').catch(()=>{});
+  await run({list,end:Date.now()+mins*60000});
+}
+
+async function run(s){
+  $('app').innerHTML='جاري التحميل...';
+  try{
+    steps=[];
+    for(const n of s.list){
+      const v=await getSurah(n);
+      v.forEach((x,k)=>{
+        steps.push({n,title:'استمع وانظر وتأمل المعنى',ay:[x],mean:true});
+        steps.push({n,title:'ردد الآية ٥ مرات',ay:[x],reps:5});
+        if(k>0){
+          steps.push({n,title:'اربط الآية بالتي قبلها',ay:[v[k-1],x],reps:5});
+          if(k>1) steps.push({n,title:'من أول السورة إلى هنا',ay:v.slice(0,k+1),reps:1});
+        }
+      });
+      steps.push({n,title:'غيبًا: السورة كاملة ٥ مرات',ay:v,reps:5,hidden:true});
+    }
+  }catch(e){save('session',null);alert('تعذر تحميل السورة، تأكد من الإنترنت');return home()}
+  S=s; window.Android?.lock(); i=Math.min(s.i||0,steps.length-1); count=0; save('session',S); show(); tick();
+}
+
+function show(){
+  const p=steps[i];
+  S.i=i; save('session',S);
+  $('app').innerHTML=`<h3>سورة ${name(p.n)}</h3><b>${p.title}</b> <small>(${i+1}/${steps.length})</small>
+  <div class="bar"><i style="width:${(i+1)/steps.length*100}%"></i></div>
+  <div id="txt">${p.ay.map((x,k)=>{
+    const w=x.text.split(' ');
+    return `<div class="ay" id="ay${k}"><div class="q ${p.hidden?'hide':''}" onclick="this.classList.toggle('hide')"><span class="first">${w[0]}</span> ${w.slice(1).join(' ')} ﴿${x.n}﴾</div><button onclick="one(${k},1)">▶ اسمع الآية</button><button onclick="one(${k},.75)">🐢 ببطء</button></div>`}).join('')}</div>
+  ${p.mean?`<div class="card">${p.ay[0].mean}</div>`:''}
+  <button onclick="listen(0)">🔊 استمع للكل</button>
+  ${p.reps?`<button onclick="rep()">قرأتها <span id="c">0</span>/${p.reps}</button>`:''}<br>
+  <button onclick="move(-1)">السابق</button><button id="nx" onclick="move(1)" ${p.reps?'disabled':''}>التالي</button><br>
+  <button id="end" onclick="finish()">إنهاء الجلسة</button>`;
+  lockEnd();
+  if(p.mean) listen(0);
+}
+function mark(k){document.querySelectorAll('.ay').forEach((e,j)=>e.classList.toggle('on',j===k))}
+function one(k,rate,done){mark(k);player.defaultPlaybackRate=rate;play(steps[i].ay[k].audio,done||(()=>mark(-1)))}
+function listen(k){if(steps[i].ay[k]) one(k,1,()=>listen(k+1)); else mark(-1)}
+function rep(){const p=steps[i];count=Math.min(p.reps,count+1);$('c').textContent=count;if(count===p.reps)$('nx').disabled=false}
+function move(d){
+  player.pause(); player.onended=null; count=0;
+  if(i+d>=steps.length){i=0;alert('أحسنت، أتممت الخطة. أعدها حتى ينتهي الوقت')}else i=Math.max(0,i+d);
+  show();
+}
+function lockEnd(){const e=$('end'); if(e) e.disabled=Date.now()<S.end}
+function tick(){
+  if(!S) return;
+  const left=Math.max(0,Math.ceil((S.end-Date.now())/1000));
+  $('timer').textContent=left?`⏳ ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`:'✅ انتهى الوقت';
+  if(!left) window.Android?.unlock();
+  lockEnd(); setTimeout(tick,1000);
+}
+function finish(){
+  const rev=load('rev',{});
+  S.list.forEach(n=>{
+    const good=confirm(`سورة ${name(n)}: هل قرأتها غيبًا بدون خطأ؟`);
+    const level=good?Math.min((rev[n]?.level??-1)+1,DAYS.length-1):0;
+    rev[n]={level,next:today(DAYS[level])};
+  });
+  save('rev',rev); save('session',null); S=null; window.Android?.unlock(); home();
+}
+
+function quiz(){
+  const n=78+Math.floor(Math.random()*37);
+  $('app').innerHTML=`<h3>سورة ${name(n)}</h3><p>انطق أول آية من حفظك، ثم اكشفها</p>
+  <button onclick="reveal(${n})">اكشف واستمع</button><button onclick="quiz()">سورة أخرى</button><button onclick="home()">رجوع</button><div id="ans"></div>`;
+}
+async function reveal(n){
+  try{const v=await getSurah(n);$('ans').innerHTML=`<div class="card q">${v[0].text}</div>`;play(v[0].audio)}
+  catch(e){alert('تأكد من الإنترنت')}
+}
+
+addEventListener('beforeunload',e=>{if(S&&Date.now()<S.end){e.preventDefault();e.returnValue=''}});
+const old=load('session',null);
+if(old && old.end>Date.now()) run(old); else home();
+</script>
+</body>
+</html>
