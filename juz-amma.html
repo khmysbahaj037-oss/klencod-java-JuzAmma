@@ -116,12 +116,13 @@ async function runParents(){
       }
     }
   });
-  for(var r=1;r<=5;r++){
-    v.forEach(function(x,idx){plan.push({x:x, r:r, total:5, label:'ربط السورة كاملة', hide:false, noWait:idx<v.length-1})});
+    for(var r=1;r<=3;r++){
+    v.forEach(function(x,idx){plan.push({x:x, r:r, total:3, label:'ربط السورة كاملة', hide:false, noWait:idx<v.length-1})});
   }
-  for(var r=1;r<=5;r++){
-    v.forEach(function(x,idx){plan.push({x:x, r:r, total:5, label:'🙈 قراءة غيباً', hide:true, noWait:idx<v.length-1})});
+  for(var r=1;r<=3;r++){
+    v.forEach(function(x,idx){plan.push({x:x, r:r, total:3, label:'🙈 قراءة غيباً', hide:true, noWait:idx<v.length-1})});
   }
+
   var j=0;
   function next(){
     if(my!==pt) return;
@@ -135,14 +136,15 @@ async function runParents(){
     play(step.x.audio,function(){
       if(my!==pt) return;
       if(step.noWait){
-        next();
+                next();
       }else{
         $('pstatus').textContent=step.label+' | ردّد الآن: '+step.r+' / '+step.total;
         $('turn').textContent='🗣️';
-        var waitTime = (step.label.indexOf('السورة')>-1 || step.hide) ? (player.duration||4)*1300*v.length + 2000 : (player.duration||4)*1300 + 1500;
+        var waitTime = (step.label.indexOf('السورة')>-1 || step.hide) ? (player.duration||3)*900*v.length + 800 : (player.duration||3)*900 + 500;
         pw=setTimeout(next, waitTime);
       }
     });
+
   }
   next();
 }
@@ -174,19 +176,21 @@ async function start(){
 async function run(s){
   $('app').innerHTML='جاري التحميل...';
   try{
-    steps=[];
+    steps=[]; window.fullMap={};
     for(var idx=0;idx<s.list.length;idx++){
       var n=s.list[idx];
       var v=await getSurah(n);
+      window.fullMap[n]=v;
       v.forEach(function(x,k){
         steps.push({n:n,title:'استمع وانظر وتأمل المعنى',ay:[x],mean:true});
-        steps.push({n:n,title:'ردد الآية ٥ مرات',ay:[x],reps:5});
+        steps.push({n:n,title:'استمع وردد الآية ٥ مرات',ay:[x],reps:5});
         if(k>0){
-          steps.push({n:n,title:'اربط الآية بالتي قبلها',ay:[v[k-1],x],reps:5});
-          if(k>1) steps.push({n:n,title:'من أول السورة إلى هنا',ay:v.slice(0,k+1),reps:1});
+          steps.push({n:n,title:'اربط الآيتين معاً ٥ مرات',ay:[v[k-1],x],reps:5});
+          if(k>1) steps.push({n:n,title:'اربط من أول السورة إلى هنا',ay:v.slice(0,k+1),reps:2});
         }
       });
-      steps.push({n:n,title:'غيبًا: السورة كاملة ٥ مرات',ay:v,reps:5,hidden:true});
+      steps.push({n:n,title:'السورة كاملة ٣ مرات',ay:v,reps:3});
+      steps.push({n:n,title:'غيبًا: السورة كاملة ٣ مرات',ay:v,reps:3,hidden:true});
     }
   }catch(e){save('session',null);alert('تعذر تحميل السورة، تأكد من الإنترنت');return home()}
   S=s; if(window.Android) window.Android.lock(); i=Math.min(s.i||0,steps.length-1); count=0; save('session',S); show(); tick();
@@ -199,12 +203,16 @@ function show(){
     var w=x.text.split(' ');
     return '<div class="ay" id="ay'+k+'"><div class="q '+(p.hidden?'hide':'')+'" onclick="this.classList.toggle(\'hide\')"><span class="first">'+w[0]+'</span> '+w.slice(1).join(' ')+' ﴿'+x.n+'﴾</div><button onclick="one('+k+',1)">▶ اسمع الآية</button><button onclick="one('+k+',.75)">🐢 ببطء</button></div>';
   }).join('');
+  var mainBtn = p.reps
+    ? '<button id="sbtn" style="font-size:22px;width:92%;padding:16px;margin:10px auto;display:block" onclick="rep()">🔊 استمع وقرأتها (<span id="c">0</span>/'+p.reps+')</button>'
+    : '<button style="font-size:22px;width:92%;padding:16px;margin:10px auto;display:block" onclick="move(1)">التالي ⬅️</button>';
   $('app').innerHTML='<h3>سورة '+name(p.n)+'</h3><b>'+p.title+'</b> <small>('+(i+1)+'/'+steps.length+')</small>'+
   '<div class="bar"><i style="width:'+((i+1)/steps.length*100)+'%"></i></div>'+
   '<div id="txt">'+htmlAy+'</div>'+
   (p.mean?'<div class="card">'+p.ay[0].mean+'</div>':'')+
-  '<button onclick="listen(0)">🔊 استمع للكل</button>'+
-  (p.reps?'<button onclick="rep()">قرأتها <span id="c">0</span>/'+p.reps+'</button>':'')+'<br>'+
+  mainBtn+
+  '<button onclick="listenSurah('+p.n+',0)">📖 استمع للسورة كاملة</button>'+
+  '<button onclick="listen(0)">🔁 إعادة المقطع</button><br>'+
   '<button onclick="move(-1)">السابق</button><button id="nx" onclick="move(1)" '+(p.reps?'disabled':'')+'>التالي</button><br>'+
   '<button id="end" onclick="finish()">إنهاء الجلسة</button>';
   lockEnd();
@@ -213,7 +221,9 @@ function show(){
 function mark(k){document.querySelectorAll('.ay').forEach(function(e,j){e.classList.toggle('on',j===k)})}
 function one(k,rate,done){mark(k);player.defaultPlaybackRate=rate;play(steps[i].ay[k].audio,done||function(){mark(-1)})}
 function listen(k){if(steps[i].ay[k]) one(k,1,function(){listen(k+1)}); else mark(-1)}
-function rep(){var p=steps[i];count=Math.min(p.reps,count+1);$('c').textContent=count;if(count===p.reps)$('nx').disabled=false}
+function listenSurah(n,k){var v=window.fullMap&&window.fullMap[n];if(v&&v[k])play(v[k].audio,function(){listenSurah(n,k+1)})}
+function rep(){var p=steps[i];if(count<p.reps){count++;$('c').textContent=count;listen(0);if(count===p.reps){$('nx').disabled=false;$('sbtn').innerHTML='✅ اكتمل ('+count+'/'+p.reps+') - اضغط للانتقال'}}else{move(1)}}
+
 function move(d){
   playId++; player.pause(); player.onended=null; count=0;
   if(i+d>=steps.length){i=0;alert('أحسنت، أتممت الخطة. أعدها حتى ينتهي الوقت')}else i=Math.max(0,i+d);
